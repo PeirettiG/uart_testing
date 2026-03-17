@@ -81,6 +81,8 @@ static void uart_cb(const struct device *dev, struct uart_event *evt, void *user
 }
 
 
+
+
 int main(void)
 {
     k_msleep(2000);
