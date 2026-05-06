@@ -23,3 +23,32 @@
     };
 };
 
+
+/ {
+    aliases{
+        relayen = &relay_enable;
+        relaydis = &relay_disable;
+    };
+
+    relays{ //node_label:node_name
+        compatible = "gpio-leds";
+        
+        relay_enable: relay_enable{ //subnode_label:subnode_name
+            gpios = <&gpio1 11 GPIO_ACTIVE_HIGH>;
+        };
+
+        relay_disable: relay_disable{
+            gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
+        };
+
+    };
+};
+
+
+/ {
+    dht: dht {
+        compatible = "aosong,dht";
+        dio-gpios = <&gpio1 15 GPIO_ACTIVE_LOW>;
+        status = "okay";
+    };
+};
