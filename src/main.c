@@ -9,6 +9,11 @@
 #include <stdio.h>
 // for sensors
 #include <zephyr/drivers/sensor.h>
+/* STEP 4 - Include the header file of the logger module */
+#include <zephyr/logging/log.h>
+
+/* STEP 5 - Register your code with the logger module */
+LOG_MODULE_REGISTER(uart_testing,LOG_LEVEL_DBG);
 
 /* Timing*/
 /* 1000 msec = 1 sec */
@@ -86,6 +91,7 @@ struct sensor_value hum;
 
 
 // "set tempsetpoint <value>"
+// this function sets the setpoint temperature value and prints the new setpoint to the debug console
 static void cmd_set_tempsetpoint(const char *args)
 {
     float val = strtof(args, NULL);
@@ -102,11 +108,23 @@ static void cmd_set_tempsetpoint(const char *args)
 
     int  n = snprintf(resp, sizeof(resp), "Setpoint -> %d.%d F\r\n", spwhole, spfrac);
     uart_tx(uart_dev, (uint8_t *)resp, n, SYS_FOREVER_MS);
+
+    LOG_INF("Temperature setpoint set to: %.1f", temp_setpoint);
 }
 
 // "get temp"
+// this function reads the current temperature from the temp sensor
+// then it prints both the process value and the setpoint value
 static void cmd_get_temp(const char *args)
 {
+    sensor_sample_fetch(dev);
+	sensor_channel_get(dev, SENSOR_CHAN_AMBIENT_TEMP, &temp);
+	
+    temp_processvalue = temp.val1 + temp.val2 * 0.000001;
+    LOG_INF("Temperature Setpoint: %.1f", temp_setpoint);
+    LOG_INF("Temperature Process Value: %.1f", temp_processvalue);
+    LOG_INF("Sensor Temperature: %d. %d", temp.val1, temp.val2);
+    
     static char resp[64];
         
     // Split float into whole and fractional parts for printing
@@ -127,6 +145,7 @@ static void cmd_get_temp(const char *args)
 }
 
 // "help"
+// this function prints out the list of available debug comands to the uart debug window
 static void cmd_help(const char *args)
 {
     const char *help =
@@ -139,6 +158,7 @@ static void cmd_help(const char *args)
     uart_tx(uart_dev, (uint8_t *)help, strlen(help), SYS_FOREVER_MS);
 }
 
+// This function enables heat by turning on the latching relay
 static void cmd_enableheat()
 {
     int ret;
@@ -150,8 +170,12 @@ static void cmd_enableheat()
     
     const char *msg = "heating enabled\r\n";
     uart_tx(uart_dev, (uint8_t *)msg, strlen(msg), SYS_FOREVER_MS);
+
+    LOG_INF("Heating enabled");
 }
 
+
+// This function disables heat by turning off the latching relay
 static void cmd_disableheat()
 {
     int ret;
@@ -163,6 +187,8 @@ static void cmd_disableheat()
     
     const char *msg = "heating disabled\r\n";
     uart_tx(uart_dev, (uint8_t *)msg, strlen(msg), SYS_FOREVER_MS);
+
+    LOG_INF("Heating disabled");
 }
 
 /* ─── Command Table ──────────────────────────────────────── */
@@ -213,8 +239,6 @@ static void dispatch(const cli_msg_t *msg)
 /* ════════════════════════════════════════════════════════════
  *  UART CALLBACK  (interrupt context — keep it short)
  * ════════════════════════════════════════════════════════════ */
-
-
 static void uart_cb(const struct device *dev, struct uart_event *evt, void *user_data)
 {
 	switch (evt->type) {
@@ -330,13 +354,20 @@ int main(void)
     static const uint8_t tx_buf[] = "Thermostat CLI ready. Type 'help' for commands.\r\n";
     uart_tx(uart_dev, tx_buf, sizeof(tx_buf) - 1, SYS_FOREVER_MS);
 
+    // Printf-like messages
+    //LOG_INF("nRF Connect SDK Fundamentals");
+    //LOG_INF("Exercise %d",5);    
+    //LOG_DBG("A log message in debug level");
+    //LOG_WRN("A log message in warning level!");
+    //LOG_ERR("A log message in Error level!");
+
     cmd_disableheat();
 
     ret = uart_rx_enable(uart_dev, rx_buf, sizeof(rx_buf), RECEIVE_TIMEOUT);
     if (ret) return 1;
 
     cli_msg_t incoming;
-    char resp[CMD_MAX_LEN + 16];
+    char resp[CMD_MAX_LEN];
 
     while (1) {
         // Block here until a complete command arrives from any source
@@ -347,15 +378,16 @@ int main(void)
         // Heartbeat — blink LED, add other periodic work here
         gpio_pin_toggle_dt(&led);
 
-        sensor_sample_fetch(dev);
-		sensor_channel_get(dev, SENSOR_CHAN_AMBIENT_TEMP, &temp);
-		sensor_channel_get(dev, SENSOR_CHAN_HUMIDITY, &hum);
+        //sensor_sample_fetch(dev);
+		//sensor_channel_get(dev, SENSOR_CHAN_AMBIENT_TEMP, &temp);
+		//sensor_channel_get(dev, SENSOR_CHAN_HUMIDITY, &hum);
 
-        snprintf(resp, sizeof(resp), "Sensor Temperature: %d, %d \r\n", temp.val1, temp.val2);
-        uart_tx(uart_dev, resp, sizeof(resp) - 1, SYS_FOREVER_MS);
+        //snprintf(resp, sizeof(resp), "Sensor Temperature: %d, %d \r\n", temp.val1, temp.val2);
+        //uart_tx(uart_dev, resp, sizeof(resp) - 1, SYS_FOREVER_MS);
+        //k_msleep(100);
+        //snprintf(resp, sizeof(resp), "Sensor Humidity: %d \r\n", hum.val1);
         k_msleep(100);
-        snprintf(resp, sizeof(resp), "Sensor Humidity: %d, %d \r\n", hum.val1, hum.val2);
-        uart_tx(uart_dev, resp, sizeof(resp) - 1, SYS_FOREVER_MS);
+        //uart_tx(uart_dev, resp, sizeof(resp) - 1, SYS_FOREVER_MS);
 		//LOG_INF("Sensor Temperature: %d, %d", temp.val1, temp.val2);
 		//LOG_INF("Sensor Humidity: %d, %d", hum.val1, hum.val2);
     }
